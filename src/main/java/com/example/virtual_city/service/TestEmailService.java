@@ -1,28 +1,26 @@
 package com.example.virtual_city.service;
 
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-@Component
-public class TestEmailService implements CommandLineRunner {
+@Service
+public class TestEmailService {
+
     @Autowired
     private JavaMailSender mailSender;
 
-    @Override
-    public void run(String... args) {
+    public void sendEmail(String to, String subject, String body) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
-            message.setTo("receiver@example.com");  // Replace with test recipient email
-            message.setSubject("Test Email");
-            message.setText("This is a test email from Spring Boot.");
+            message.setTo(to);
+            message.setSubject(subject);
+            message.setText(body);
             mailSender.send(message);
-            System.out.println("Test email sent successfully!");
+            System.out.println("📧 Email sent to " + to);
         } catch (Exception e) {
-            System.err.println("Error sending email: " + e.getMessage());
+            System.err.println("❌ Error sending email: " + e.getMessage());
         }
     }
 }

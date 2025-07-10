@@ -6,7 +6,8 @@ import com.example.virtual_city.model.User;
 import com.example.virtual_city.repository.ShopRepository;
 import com.example.virtual_city.repository.UserRepository;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -14,41 +15,48 @@ import java.util.List;
 
 @Service
 public class ShopService {
+
     private final ShopRepository shopRepository;
     private final UserRepository userRepository;
+    private final JavaMailSender mailSender;
 
-    public ShopService(ShopRepository shopRepository, UserRepository userRepository) {
+    public ShopService(
+            ShopRepository shopRepository,
+            UserRepository userRepository,
+            JavaMailSender mailSender
+    ) {
         this.shopRepository = shopRepository;
         this.userRepository = userRepository;
+        this.mailSender = mailSender;
     }
 
+    // ✅ Register a new shop
     public Shop registerShop(String sellerEmail, ShopDTO shopDTO) {
-        // ✅ Validate seller existence
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller not found"));
 
-        // ✅ Validate required fields
+        boolean hasShop = !shopRepository.findBySeller(seller).isEmpty();
+        if (hasShop) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A shop is already registered for this email.");
+        }
+
+        // Required field validations
         if (shopDTO.getShopName() == null || shopDTO.getShopName().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shop name is required.");
         }
-
         if (shopDTO.getAddress() == null || shopDTO.getAddress().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shop address is required.");
         }
-
         if (shopDTO.getCategory() == null || shopDTO.getCategory().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shop category is required.");
         }
-
         if (shopDTO.getDistrict() == null || shopDTO.getDistrict().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "District is required.");
         }
-
         if (shopDTO.getShopImages() == null || shopDTO.getShopImages().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one shop image is required.");
         }
 
-        // ✅ Create a new shop instance
         Shop shop = new Shop();
         shop.setSeller(seller);
         shop.setShopName(shopDTO.getShopName());
@@ -59,27 +67,65 @@ public class ShopService {
         shop.setShopType(shopDTO.getShopType());
         shop.setDeliveryAvailable(shopDTO.isDeliveryAvailable());
         shop.setDescription(shopDTO.getDescription());
-        shop.setShopImages(shopDTO.getShopImages()); // ✅ Store image URLs
+        shop.setShopImages(shopDTO.getShopImages());
         shop.setRegistrationNumber(shopDTO.getRegistrationNumber());
         shop.setTaxNumber(shopDTO.getTaxNumber());
         shop.setVatRegistered(shopDTO.isVatRegistered());
         shop.setRegistrationType(shopDTO.getRegistrationType());
-        shop.setRegistrationDocuments(shopDTO.getRegistrationDocuments()); // ✅ Store document URLs
+        shop.setRegistrationDocuments(shopDTO.getRegistrationDocuments());
         shop.setCashOnDelivery(shopDTO.isCashOnDelivery());
         shop.setOnlinePayment(shopDTO.isOnlinePayment());
         shop.setMobilePayment(shopDTO.isMobilePayment());
+        shop.setApproved(false); // 🔒 Default to pending
 
         try {
-            return shopRepository.save(shop);
+            Shop saved = shopRepository.save(shop);
+            // 🔔 Notify seller that shop is pending
+            sendEmail(seller.getEmail(), "Shop Registration Received",
+                    "Your shop registration has been received and is pending admin approval.");
+            return saved;
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "An error occurred while saving the shop.");
         }
     }
-    // ✅ New method: Verify if a seller owns a shop
+
+    // ✅ Approve or reject a shop (admin use)
+    public Shop updateShopApproval(Long shopId, boolean approve) {
+        Shop shop = shopRepository.findById(shopId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Shop not found"));
+
+        shop.setApproved(approve);
+        Shop updatedShop = shopRepository.save(shop);
+
+        String subject = approve ? "✅ Shop Approved" : "❌ Shop Rejected";
+        String message = approve
+                ? "Congratulations! Your shop has been approved and is now live."
+                : "Unfortunately, your shop registration has been rejected by admin.";
+
+        sendEmail(shop.getSeller().getEmail(), subject, message);
+
+        return updatedShop;
+    }
+
+    // ✅ Check if seller owns a shop
     public Shop verifySellerOwnsShop(User seller) {
         return shopRepository.findBySeller(seller)
                 .stream()
-                .findFirst() // ✅ Get the first shop owned by the seller
+                .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seller does not own a shop"));
+    }
+
+    // ✅ Reusable email method
+    private void sendEmail(String to, String subject, String body) {
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setTo(to);
+            message.setSubject(subject);
+            message.setText(body);
+            mailSender.send(message);
+            System.out.println("Email sent to " + to);
+        } catch (Exception e) {
+            System.err.println("Email failed: " + e.getMessage());
+        }
     }
 }

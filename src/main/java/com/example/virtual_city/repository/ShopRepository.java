@@ -10,4 +10,6 @@ import java.util.Optional;
 public interface ShopRepository extends JpaRepository<Shop, Long> {
     List<Shop> findBySeller(User seller);
     Optional<Shop> findByIdAndSeller(Long id, User seller);
+
+
 }

@@ -17,7 +17,7 @@ public class Shop {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "seller_id", nullable = false) // ✅ Links shop to seller
+    @JoinColumn(name = "seller_id", nullable = false, unique=true) // ✅ Links shop to seller
     private User seller;
 
     @Column(nullable = false)

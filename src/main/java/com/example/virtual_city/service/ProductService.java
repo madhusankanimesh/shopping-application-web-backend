@@ -8,6 +8,7 @@ import com.example.virtual_city.model.Shop;
 import com.example.virtual_city.model.User;
 import com.example.virtual_city.repository.ProductRepository;
 import com.example.virtual_city.repository.UserRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -74,6 +75,24 @@ public class ProductService {
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
+
+    // to delect product
+    @Transactional
+    public void deleteProduct(String sellerEmail, Long productId) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller not found"));
+
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+
+        // Ensure product belongs to logged-in seller
+        if (!product.getSeller().getId().equals(seller.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not allowed to delete this product");
+        }
+
+        productRepository.delete(product);
+    }
+
 
     private ProductResponseDTO mapToDto(Product p) {
         var dto = new ProductResponseDTO();

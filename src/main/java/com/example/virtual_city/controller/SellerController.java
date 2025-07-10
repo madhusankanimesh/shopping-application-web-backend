@@ -7,6 +7,7 @@ import com.example.virtual_city.model.Shop;
 import com.example.virtual_city.service.ProductService;
 import com.example.virtual_city.service.ShopService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -17,6 +18,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/seller/shop")
+
 public class SellerController {
     private final ShopService shopService;
     private final ProductService productService;
@@ -45,6 +47,29 @@ public class SellerController {
 
         String sellerEmail = userDetails.getUsername();  // ✅ Extract email from logged-in user
         return productService.addProduct(sellerEmail, productDTO);
+    }
+    //to delect product.
+    @DeleteMapping("/product/delete/{id}")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<String> deleteProduct(@AuthenticationPrincipal UserDetails userDetails, @PathVariable Long id) {
+        if (userDetails == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated");
+        }
+        String sellerEmail = userDetails.getUsername();
+        productService.deleteProduct(sellerEmail, id);
+        return ResponseEntity.ok("Product deleted successfully");
+    }
+    // GET /api/seller/me - Return logged-in seller email
+    @GetMapping("/me")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<?> getLoggedInSeller(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
+        }
+        String email = userDetails.getUsername();
+        return ResponseEntity.ok().body(java.util.Map.of("email", email));
+
+
     }
 
 }
