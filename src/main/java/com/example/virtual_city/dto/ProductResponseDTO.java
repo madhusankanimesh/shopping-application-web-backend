@@ -30,6 +30,8 @@ public class ProductResponseDTO {
     int estimatedDeliveryTime;
     double shippingCost;
     private String imageUrl;
+    // ← NEW: carry the shop ID through to the frontend
+    private String shopId;
 
     public double getShippingCost() {
         return shippingCost;
@@ -215,6 +217,14 @@ public class ProductResponseDTO {
         this.imageUrl = imageUrl;
     }
 
+    public String getShopId() {
+        return shopId;
+    }
+
+    public void setShopId(String shopId) {
+        this.shopId = shopId;
+    }
+
     public static ProductResponseDTO fromEntity(Product product) {
         ProductResponseDTO dto = new ProductResponseDTO();
         dto.setId(product.getId());
@@ -227,6 +237,7 @@ public class ProductResponseDTO {
         dto.setQuantity(product.getQuantity());
         dto.setDescription(product.getDescription());
         dto.setDescription(product.getDescription());
+        dto.setShopId(String.valueOf(product.getShop().getId()));
 
         // pick first image if available
         if (!product.getImages().isEmpty()) {

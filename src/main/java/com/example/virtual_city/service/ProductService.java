@@ -84,6 +84,13 @@ public class ProductService {
         return mapToDto(p);
     }
 
+    public Product getEntity(Long id) {
+        return productRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Product not found with id: " + id)
+                );
+    }
+
     public List<ProductResponseDTO> getAllProducts() {
         return productRepository.findAll()
                 .stream()

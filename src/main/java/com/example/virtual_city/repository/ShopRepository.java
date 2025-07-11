@@ -9,7 +9,7 @@ import java.util.Optional;
 
 public interface ShopRepository extends JpaRepository<Shop, Long> {
     List<Shop> findBySeller(User seller);
-    Optional<Shop> findByIdAndSeller(Long id, User seller);
+    Optional<Shop> findById(Long id);
 
     // NEW: for public listing of approved shops
     List<Shop> findByApprovedTrue();

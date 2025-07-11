@@ -14,6 +14,7 @@ import java.util.List;
 @AllArgsConstructor
 public class Product {
 
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -255,4 +256,5 @@ public class Product {
     public void setShop(Shop shop) {
         this.shop = shop;
     }
+
 }
