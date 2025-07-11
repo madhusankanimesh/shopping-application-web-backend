@@ -11,5 +11,6 @@ public interface ShopRepository extends JpaRepository<Shop, Long> {
     List<Shop> findBySeller(User seller);
     Optional<Shop> findByIdAndSeller(Long id, User seller);
 
-
+    // ✅ NEW: Return only the approved shop for a seller
+    Optional<Shop> findBySellerAndApprovedTrue(User seller);
 }

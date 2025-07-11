@@ -107,12 +107,10 @@ public class ShopService {
         return updatedShop;
     }
 
-    // ✅ Check if seller owns a shop
+    // ✅ Only return APPROVED shop for current seller
     public Shop verifySellerOwnsShop(User seller) {
-        return shopRepository.findBySeller(seller)
-                .stream()
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seller does not own a shop"));
+        return shopRepository.findBySellerAndApprovedTrue(seller)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No approved shop found for this seller"));
     }
 
     // ✅ Reusable email method

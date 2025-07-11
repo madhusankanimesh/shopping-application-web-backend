@@ -8,7 +8,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import java.security.Key;
 import java.util.Date;
-
+import com.example.virtual_city.model.User;
+import java.util.List;
 
 
 @Component
@@ -30,6 +31,17 @@ public class JwtUtil {
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256) // Updated method
                 .compact();
     }
+
+    public String generateToken(User user) {
+        return Jwts.builder()
+                .setSubject(user.getEmail()) // or getUsername()
+                .claim("authorities", List.of(user.getRole().getName()))
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60))
+                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
 
     public String extractUsername(String token) {
         return Jwts.parserBuilder()
