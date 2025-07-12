@@ -11,22 +11,15 @@ import lombok.*;
 @AllArgsConstructor
 public class Role {
 
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(unique = true, nullable = false)
-    private String name;  // ✅ Role name (e.g., "ADMIN", "SELLER", "BUYER", etc.)
+    private String name;  // e.g., "ADMIN", "SUPER_ADMIN", "SELLER", "BUYER"
 
-    //Getter
+    // Manually added getter for compatibility if Lombok fails
     public String getName() {
         return name;
     }
-
-
-
 }
-
-
-

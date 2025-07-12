@@ -8,9 +8,13 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ShopRepository extends JpaRepository<Shop, Long> {
+
+    // 🔹 All shops by a seller (used in registration + seller check)
     List<Shop> findBySeller(User seller);
+
+    // 🔹 Get a specific shop only if seller owns it
     Optional<Shop> findByIdAndSeller(Long id, User seller);
 
-    // ✅ NEW: Return only the approved shop for a seller
+    // 🔹 Only approved shop for logged-in seller
     Optional<Shop> findBySellerAndApprovedTrue(User seller);
 }

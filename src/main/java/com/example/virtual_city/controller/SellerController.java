@@ -47,7 +47,7 @@ public class SellerController {
         return shopService.registerShop(userDetails.getUsername(), shopDTO);
     }
 
-    // ✅ Add new product
+    // ✅ Add a new product
     @PostMapping("/product/add")
     @PreAuthorize("hasAuthority('ROLE_SELLER')")
     public Product addProduct(@AuthenticationPrincipal UserDetails userDetails,
@@ -55,12 +55,11 @@ public class SellerController {
         if (userDetails == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not authenticated");
         }
-
         String sellerEmail = userDetails.getUsername();
         return productService.addProduct(sellerEmail, productDTO);
     }
 
-    // ✅ Delete product
+    // ✅ Delete a product
     @DeleteMapping("/product/delete/{id}")
     @PreAuthorize("hasAuthority('ROLE_SELLER')")
     public ResponseEntity<String> deleteProduct(@AuthenticationPrincipal UserDetails userDetails,
@@ -74,7 +73,7 @@ public class SellerController {
         return ResponseEntity.ok("Product deleted successfully");
     }
 
-    // ✅ Get logged-in seller's email
+    // ✅ Get logged-in seller email
     @GetMapping("/me")
     @PreAuthorize("hasAuthority('ROLE_SELLER')")
     public ResponseEntity<?> getLoggedInSeller(@AuthenticationPrincipal UserDetails userDetails) {
@@ -82,10 +81,10 @@ public class SellerController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
         }
         String email = userDetails.getUsername();
-        return ResponseEntity.ok().body(java.util.Map.of("email", email));
+        return ResponseEntity.ok().body(Map.of("email", email));
     }
 
-    // ✅ Get current seller's shop details
+    // ✅ Get current seller's shop info
     @GetMapping
     @PreAuthorize("hasAuthority('ROLE_SELLER')")
     public ResponseEntity<ShopDTO> getMyShop(@AuthenticationPrincipal UserDetails userDetails) {
@@ -101,7 +100,7 @@ public class SellerController {
         return ResponseEntity.ok(dto);
     }
 
-    // 🔧 Convert Shop Entity to DTO with dummy rating
+    // ✅ Utility to convert Shop to DTO
     private ShopDTO convertToDTO(Shop shop) {
         ShopDTO dto = new ShopDTO();
         dto.setShopName(shop.getShopName());
@@ -122,7 +121,7 @@ public class SellerController {
         dto.setOnlinePayment(shop.isOnlinePayment());
         dto.setMobilePayment(shop.isMobilePayment());
 
-        // ✅ Temporary rating info
+        // 🔧 Temporary rating breakdown
         dto.setRating(4.5);
         dto.setReviews(123);
 

@@ -1,6 +1,5 @@
 package com.example.virtual_city.service;
 
-
 import com.example.virtual_city.dto.ProductDTO;
 import com.example.virtual_city.dto.ProductResponseDTO;
 import com.example.virtual_city.model.Product;
@@ -22,17 +21,21 @@ public class ProductService {
     private final UserRepository userRepository;
     private final ShopService shopService;
 
-    public ProductService(ProductRepository productRepository, UserRepository userRepository, ShopService shopService) {
+    public ProductService(ProductRepository productRepository,
+                          UserRepository userRepository,
+                          ShopService shopService) {
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.shopService = shopService;
     }
 
+    /**
+     * ✅ Add a product by seller
+     */
     public Product addProduct(String sellerEmail, ProductDTO productDTO) {
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller not found"));
 
-        // ✅ Ensure the seller owns a shop
         Shop shop = shopService.verifySellerOwnsShop(seller);
 
         Product product = new Product();
@@ -41,7 +44,7 @@ public class ProductService {
         product.setDescription(productDTO.getDescription());
         product.setQuantity(productDTO.getQuantity());
         product.setBrand(productDTO.getBrand());
-        product.setImages(productDTO.getImages());  // ✅ Store Firebase URLs as strings
+        product.setImages(productDTO.getImages());
         product.setCategories(productDTO.getCategories());
         product.setPrice(productDTO.getPrice());
         product.setDiscountPrice(productDTO.getDiscountPrice());
@@ -62,13 +65,18 @@ public class ProductService {
         return productRepository.save(product);
     }
 
-    //Get product details from db
+    /**
+     * ✅ Get product by ID (used by both admin/seller/viewers)
+     */
     public ProductResponseDTO getProductById(Long id) {
         Product p = productRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
         return mapToDto(p);
     }
 
+    /**
+     * ✅ Get all products (admin use or public listing)
+     */
     public List<ProductResponseDTO> getAllProducts() {
         return productRepository.findAll()
                 .stream()
@@ -76,7 +84,9 @@ public class ProductService {
                 .collect(Collectors.toList());
     }
 
-    // to delect product
+    /**
+     * ✅ Delete product owned by logged-in seller
+     */
     @Transactional
     public void deleteProduct(String sellerEmail, Long productId) {
         User seller = userRepository.findByEmail(sellerEmail)
@@ -85,7 +95,6 @@ public class ProductService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
 
-        // Ensure product belongs to logged-in seller
         if (!product.getSeller().getId().equals(seller.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not allowed to delete this product");
         }
@@ -93,7 +102,9 @@ public class ProductService {
         productRepository.delete(product);
     }
 
-
+    /**
+     * 🔄 Converts a Product entity to ProductResponseDTO
+     */
     private ProductResponseDTO mapToDto(Product p) {
         var dto = new ProductResponseDTO();
         dto.setId(p.getId());
@@ -117,8 +128,7 @@ public class ProductService {
         dto.setEstimatedDeliveryTime(p.getEstimatedDeliveryTime());
         dto.setShippingCost(p.getShippingCost());
         dto.setImages(p.getImages());
-        // …set all other fields…
+        dto.setCategories(p.getCategories());
         return dto;
     }
-
 }

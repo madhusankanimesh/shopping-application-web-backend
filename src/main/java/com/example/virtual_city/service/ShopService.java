@@ -11,8 +11,6 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-
 @Service
 public class ShopService {
 
@@ -30,7 +28,10 @@ public class ShopService {
         this.mailSender = mailSender;
     }
 
-    // ✅ Register a new shop
+    /**
+     * ✅ Register a new shop for a seller.
+     * Prevents duplicate registration and sends confirmation email.
+     */
     public Shop registerShop(String sellerEmail, ShopDTO shopDTO) {
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller not found"));
@@ -40,7 +41,6 @@ public class ShopService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A shop is already registered for this email.");
         }
 
-        // Required field validations
         if (shopDTO.getShopName() == null || shopDTO.getShopName().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shop name is required.");
         }
@@ -76,11 +76,10 @@ public class ShopService {
         shop.setCashOnDelivery(shopDTO.isCashOnDelivery());
         shop.setOnlinePayment(shopDTO.isOnlinePayment());
         shop.setMobilePayment(shopDTO.isMobilePayment());
-        shop.setApproved(false); // 🔒 Default to pending
+        shop.setApproved(false); // default pending approval
 
         try {
             Shop saved = shopRepository.save(shop);
-            // 🔔 Notify seller that shop is pending
             sendEmail(seller.getEmail(), "Shop Registration Received",
                     "Your shop registration has been received and is pending admin approval.");
             return saved;
@@ -89,7 +88,9 @@ public class ShopService {
         }
     }
 
-    // ✅ Approve or reject a shop (admin use)
+    /**
+     * ✅ Admin approves or rejects a shop.
+     */
     public Shop updateShopApproval(Long shopId, boolean approve) {
         Shop shop = shopRepository.findById(shopId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Shop not found"));
@@ -107,13 +108,17 @@ public class ShopService {
         return updatedShop;
     }
 
-    // ✅ Only return APPROVED shop for current seller
+    /**
+     * ✅ Seller retrieves only their approved shop.
+     */
     public Shop verifySellerOwnsShop(User seller) {
         return shopRepository.findBySellerAndApprovedTrue(seller)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No approved shop found for this seller"));
     }
 
-    // ✅ Reusable email method
+    /**
+     * ✅ Email sending utility.
+     */
     private void sendEmail(String to, String subject, String body) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();

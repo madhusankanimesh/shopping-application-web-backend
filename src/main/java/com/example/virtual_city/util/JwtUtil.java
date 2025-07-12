@@ -1,74 +1,114 @@
 package com.example.virtual_city.util;
 
-
+import com.example.virtual_city.model.User;
 import com.example.virtual_city.service.TokenService;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
-import java.security.Key;
-import java.util.Date;
-import com.example.virtual_city.model.User;
-import java.util.List;
 
+import java.security.Key;
+import java.util.*;
 
 @Component
 public class JwtUtil {
-    private static final String SECRET_KEY = "your_secret_key_your_secret_key_your"; // Must be at least 32 characters for HMAC
+
+    private static final String SECRET_KEY = "your_secret_key_your_secret_key_your"; // Minimum 32 characters
 
     public JwtUtil(TokenService tokenService) {
+        // Reserved for potential future use (injection)
     }
 
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(SECRET_KEY.getBytes()); // Generates a secure key
+        return Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
     }
 
-    public String generateToken(UserDetails userDetails) {
-        return Jwts.builder()
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256) // Updated method
-                .compact();
+    public Key getSecretKey() {
+        return getSigningKey(); // Useful for WebSocket config or other filters
     }
 
+    /**
+     * ✅ Generates token for User entity
+     * Adds:
+     * - authorities (role list, including fallback for ROLE_SUPER_ADMIN)
+     * - adminId (if exists)
+     * - permissions (if exists)
+     */
     public String generateToken(User user) {
+        String role = user.getRole().getName();  // e.g., ROLE_ADMIN, ROLE_SUPER_ADMIN
+
+        List<String> authorities = new ArrayList<>();
+        authorities.add(role);
+
+        // ✅ Fallback: SUPER_ADMIN can also access ROLE_ADMIN protected routes
+        if ("ROLE_SUPER_ADMIN".equals(role)) {
+            authorities.add("ROLE_ADMIN");
+        }
+
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("authorities", authorities);
+
+        if (user.getAdminId() != null) {
+            claims.put("adminId", user.getAdminId());
+        }
+
+        if (user.getAllowedModules() != null) {
+            claims.put("permissions", user.getAllowedModules());
+        }
+
         return Jwts.builder()
-                .setSubject(user.getEmail()) // or getUsername()
-                .claim("authorities", List.of(user.getRole().getName()))
+                .setClaims(claims)
+                .setSubject(user.getEmail()) // or user.getUsername()
                 .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60))
+                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60)) // 1 hour
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
+    /**
+     * ✅ Overloaded version with extra claims and UserDetails
+     */
+    public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
+        return Jwts.builder()
+                .setClaims(extraClaims)
+                .setSubject(userDetails.getUsername())
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60)) // 1 hour
+                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
 
     public String extractUsername(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(getSigningKey()) // Updated method
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
+        return extractAllClaims(token).getSubject();
     }
 
-    // New method: Check if the token is expired
-    private boolean isTokenExpired(String token) {
-        Date expiration = Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getExpiration();
-        return expiration.before(new Date());
-    }
-
-    // New method: Validate the token against the UserDetails
     public boolean validateToken(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
         return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
     }
 
+    public boolean isTokenExpired(String token) {
+        return extractAllClaims(token).getExpiration().before(new Date());
+    }
 
+    public Claims extractAllClaims(String token) {
+        return Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+    }
 
+    public String extractAdminId(String token) {
+        return extractAllClaims(token).get("adminId", String.class);
+    }
+
+    public List<String> extractPermissions(String token) {
+        Claims claims = extractAllClaims(token);
+        Object permissionsObj = claims.get("permissions");
+        if (permissionsObj instanceof List<?>) {
+            return (List<String>) permissionsObj;
+        }
+        return Collections.emptyList();
+    }
 }

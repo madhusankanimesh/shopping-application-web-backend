@@ -1,91 +1,99 @@
 package com.example.virtual_city.service;
 
-import com.example.virtual_city.dto.LoginRequest;
+import com.example.virtual_city.dto.ForgotPasswordRequest;
 import com.example.virtual_city.dto.RegisterRequest;
+import com.example.virtual_city.model.AdminStatus;
 import com.example.virtual_city.model.Role;
 import com.example.virtual_city.model.User;
 import com.example.virtual_city.repository.RoleRepository;
 import com.example.virtual_city.repository.UserRepository;
-import com.example.virtual_city.util.JwtUtil;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-@Service
-public class AuthService {
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
-    private final AuthenticationManager authenticationManager;
-    private final OtpService otpService;
-    private final EmailService emailService;
-    private final RoleRepository roleRepository;
+import java.time.LocalDateTime;
+import java.util.Random;
 
-    public AuthService(UserRepository userRepository,
-                       PasswordEncoder passwordEncoder,
-                       JwtUtil jwtUtil,
-                       AuthenticationManager authenticationManager,
-                       OtpService otpService,
-                       EmailService emailService,
-                       RoleRepository roleRepository
-    ) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtUtil = jwtUtil;
-        this.authenticationManager = authenticationManager;
-        this.otpService = otpService;
-        this.emailService = emailService;
-        this.roleRepository = roleRepository;
-    }
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
 
     public String registerUser(RegisterRequest request) {
-        User user = new User();
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new RuntimeException("Email already registered.");
+        }
 
-        // ✅ Find role from database ( if not found throw error)
         Role role = roleRepository.findByName(request.getRole())
-                .orElseThrow(() -> new RuntimeException("Role not found"));
+                .orElseThrow(() -> new RuntimeException("Role not found: " + request.getRole()));
+
+        User user = new User();
+        user.setEmail(request.getEmail());
+        user.setName(request.getName());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(role);
+        user.setCreatedAt(LocalDateTime.now());
+
+        // Only admins have adminStatus & modules
+        if (role.getName().equals("ROLE_ADMIN")) {
+            user.setStatus(AdminStatus.ACTIVE);
+            user.setSuperAdmin(false);
+        }
+
         userRepository.save(user);
-
-        return "User registered successfully with role: " + user.getRole().getName();
-    }
-    public String authenticate(LoginRequest request) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
-        User user = userRepository.findByEmail(request.getEmail()).orElseThrow();
-        return jwtUtil.generateToken(new UserDetailsImpl(user));
+        return "User registered successfully!";
     }
 
-
-    //OTP
     public String sendOtp(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        String otp = otpService.generateOtp(user);
-        emailService.sendEmail(user.getEmail(), "Your OTP Code", "Your OTP is: " + otp);
+        String otp = generateOtp();
+        emailService.sendOtpEmail(email, otp);
+        user.setPassword(passwordEncoder.encode(otp)); // Temporarily set OTP as password
+        userRepository.save(user);
 
-        return "OTP sent to email";
+        return "OTP sent to email.";
     }
 
     public boolean resetPasswordWithOtp(String email, String otp, String newPassword) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (!otpService.validateOtp(otp, user)) {
-            return false;  // Invalid OTP
+        if (!passwordEncoder.matches(otp, user.getPassword())) {
+            return false;
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         return true;
     }
-    //OTP
 
+    // ✅ Validate super admin credentials
+    public boolean validateSuperAdminPassword(String email, String password) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found with email: " + email));
+
+        if (!user.getRole().getName().equals("ROLE_SUPER_ADMIN")) {
+            return false;
+        }
+
+        return passwordEncoder.matches(password, user.getPassword());
+    }
+
+    // 🔐 OTP generation logic
+    private String generateOtp() {
+        int length = 6;
+        String digits = "0123456789";
+        Random random = new Random();
+        StringBuilder otp = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            otp.append(digits.charAt(random.nextInt(digits.length())));
+        }
+        return otp.toString();
+    }
 }
-
