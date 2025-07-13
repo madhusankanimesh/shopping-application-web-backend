@@ -1,6 +1,5 @@
 package com.example.virtual_city.service;
 
-
 import com.example.virtual_city.dto.ProductDTO;
 import com.example.virtual_city.dto.ProductResponseDTO;
 import com.example.virtual_city.model.Product;
@@ -8,6 +7,7 @@ import com.example.virtual_city.model.Shop;
 import com.example.virtual_city.model.User;
 import com.example.virtual_city.repository.ProductRepository;
 import com.example.virtual_city.repository.UserRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,28 +21,29 @@ public class ProductService {
     private final UserRepository userRepository;
     private final ShopService shopService;
 
-    public ProductService(ProductRepository productRepository, UserRepository userRepository, ShopService shopService) {
+    public ProductService(ProductRepository productRepository,
+                          UserRepository userRepository,
+                          ShopService shopService) {
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.shopService = shopService;
     }
 
-    // Updated addProduct to enforce shop ownership
+    /**
+     * Add a product, ensuring the seller owns the shop and matches DTO.shopId
+     */
     public Product addProduct(String sellerEmail, ProductDTO dto) {
         User seller = userRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Seller not found"));
 
-        // Verify seller owns at least one shop
         Shop shop = shopService.verifySellerOwnsShop(seller);
 
-        // Ensure DTO.shopId matches the seller's shop
-        if (!shop.getId().equals(dto.getShopId())) {
+        if (dto.getShopId() != null && !shop.getId().equals(dto.getShopId())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Cannot add product to this shop");
         }
 
-        // Build and persist the Product
         Product product = new Product();
         product.setSeller(seller);
         product.setShop(shop);
@@ -71,26 +72,36 @@ public class ProductService {
         return productRepository.save(product);
     }
 
-    // NEW: fetch products for a given public shop
+    /**
+     * Fetch products for a public, approved shop
+     */
     public List<Product> getProductsForShop(Long shopId) {
         Shop shop = shopService.getApprovedShop(shopId);
         return productRepository.findByShop(shop);
     }
 
-    //Get product details from db
+    /**
+     * Get detailed product info as DTO
+     */
     public ProductResponseDTO getProductById(Long id) {
         Product p = productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found"));
         return mapToDto(p);
     }
 
+    /**
+     * Get raw product entity
+     */
     public Product getEntity(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Product not found with id: " + id)
-                );
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found with id: " + id));
     }
 
+    /**
+     * List all products as DTOs
+     */
     public List<ProductResponseDTO> getAllProducts() {
         return productRepository.findAll()
                 .stream()
@@ -98,6 +109,29 @@ public class ProductService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Delete a product owned by the seller
+     */
+    @Transactional
+    public void deleteProduct(String sellerEmail, Long productId) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Seller not found"));
+
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found"));
+
+        if (!product.getSeller().getId().equals(seller.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "You are not allowed to delete this product");
+        }
+        productRepository.delete(product);
+    }
+
+    /**
+     * Helper to map Product to ProductResponseDTO
+     */
     private ProductResponseDTO mapToDto(Product p) {
         var dto = new ProductResponseDTO();
         dto.setId(p.getId());
@@ -122,8 +156,6 @@ public class ProductService {
         dto.setShippingCost(p.getShippingCost());
         dto.setImages(p.getImages());
         dto.setCategories(p.getCategories());
-        // …set all other fields…
         return dto;
     }
-
 }
