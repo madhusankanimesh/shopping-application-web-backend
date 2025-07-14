@@ -9,6 +9,7 @@ import com.example.virtual_city.repository.ProductRepository;
 import com.example.virtual_city.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -83,6 +84,37 @@ public class ProductService {
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
+    public List<ProductResponseDTO> getMyShopProducts(String sellerEmail) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller not found"));
+
+        Shop shop = shopService.verifySellerOwnsShop(seller); // optional but good for validation
+
+        return productRepository.findBySeller(seller)
+                .stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+    public void updateProduct(Long productId, ProductDTO dto, String sellerEmail) {
+        User seller = userRepository.findByEmail(sellerEmail)
+                .orElseThrow(() -> new UsernameNotFoundException("Seller not found"));
+
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        // Only allow update if product belongs to this seller
+        if (!product.getSeller().getId().equals(seller.getId())) {
+            throw new SecurityException("You are not allowed to update this product");
+        }
+
+        // ✅ Only update price and quantity
+        product.setPrice(dto.getPrice());
+        product.setQuantity(dto.getQuantity());
+
+        productRepository.save(product);
+    }
+
+
 
     /**
      * ✅ Delete product owned by logged-in seller

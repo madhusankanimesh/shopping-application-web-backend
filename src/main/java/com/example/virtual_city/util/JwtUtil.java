@@ -4,6 +4,7 @@ import com.example.virtual_city.model.User;
 import com.example.virtual_city.service.TokenService;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -110,5 +111,13 @@ public class JwtUtil {
             return (List<String>) permissionsObj;
         }
         return Collections.emptyList();
+    }
+
+    public String extractTokenFromRequest(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7); // Removes "Bearer " part
+        }
+        throw new IllegalArgumentException("Missing or invalid Authorization header");
     }
 }
