@@ -6,6 +6,7 @@ import java.util.List;
 
 public class OrderResponseDTO {
     private Long id;
+    private Long shopId;
     private double totalPrice;
     private String status;
     private LocalDateTime createdAt, updatedAt;
@@ -77,5 +78,13 @@ public class OrderResponseDTO {
 
     public void setPayment(PaymentDTO payment) {
         this.payment = payment;
+    }
+
+    public Long getShopId() {
+        return shopId;
+    }
+
+    public void setShopId(Long shopId) {
+        this.shopId = shopId;
     }
 }

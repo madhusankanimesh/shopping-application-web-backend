@@ -138,7 +138,7 @@ public class BuyerController {
         cartService.clearCart(userDetails.getUsername(), shopId);
     }
 
-    // 9) Remove item without shop context (Lingaraj)
+    // 9) Remove item without shop context 
     @DeleteMapping("/cart/remove")
     @PreAuthorize("hasAuthority('ROLE_BUYER')")
     public Cart removeFromCart(

@@ -7,6 +7,7 @@ public class OrderRequestDTO {
     private List<OrderItemDTO> items;
     private DeliveryDTO delivery;
     private PaymentDTO payment;
+    private Long shopId;
     // getters/setters…
 
     public List<OrderItemDTO> getItems() {
@@ -32,4 +33,12 @@ public class OrderRequestDTO {
     public void setPayment(PaymentDTO payment) {
         this.payment = payment;
     }
+    public Long getShopId() {
+        return shopId;
+    }
+    public void setShopId(Long shopId) {
+        this.shopId = shopId;
+    }
+
+
 }

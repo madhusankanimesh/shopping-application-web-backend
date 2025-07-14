@@ -2,9 +2,9 @@ package com.example.virtual_city.service;
 
 
 import com.example.virtual_city.dto.*;
-        import com.example.virtual_city.model.*;
-        import com.example.virtual_city.repository.*;
-        import org.springframework.stereotype.Service;
+import com.example.virtual_city.model.*;
+import com.example.virtual_city.repository.*;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -16,14 +16,22 @@ public class OrderService {
     private final OrderRepository orderRepo;
     private final CartService cartService; // to clear cart at end
     private final ProductService productService;
+    private final ShopRepository  shopRepo;
+    private final EmailService emailService;
+
 
     public OrderService(UserRepository userRepo,
                         OrderRepository orderRepo,
-                        CartService cartService, ProductService productService) {
+                        CartService cartService,
+                        ProductService productService,
+                        ShopRepository shopRepo,
+                        EmailService emailService) {
         this.userRepo   = userRepo;
         this.orderRepo  = orderRepo;
         this.cartService= cartService;
         this.productService = productService;
+        this.shopRepo = shopRepo;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -31,8 +39,14 @@ public class OrderService {
         User buyer = userRepo.findByEmail(buyerEmail)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        // 2) look up shop
+        Shop shop = shopRepo.findById(req.getShopId())
+                .orElseThrow(() -> new RuntimeException("Shop not found"));
+
+
         Order order = new Order();
         order.setBuyer(buyer);
+        order.setShop(shop);
         order.setCreatedAt(LocalDateTime.now());
         order.setUpdatedAt(LocalDateTime.now());
         order.setStatus(OrderStatus.PENDING);
@@ -83,6 +97,24 @@ public class OrderService {
 
         // save everything
         Order saved = orderRepo.save(order);
+        //Email sending
+        // … after Order saved = orderRepo.save(order); …
+        // 1️⃣ Notify buyer that the order is now PENDING
+        String to = buyer.getEmail();
+        String subject = "Order #" + saved.getId() + " Placed – Pending";
+        String body = String.format(
+                """
+                        Hello %s,
+                        
+                        Your order #%d has been placed successfully and is currently PENDING.
+                        We’ll let you know as soon as the status changes.
+                        
+                        Thank you for shopping with us!""",
+                buyer.getName(),
+                saved.getId()
+        );
+        emailService.sendEmail(to, subject, body);  // ◆ send email
+
 
         // clear the cart now that order is placed
         //cartService.clearCart(buyerEmail);

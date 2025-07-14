@@ -15,6 +15,12 @@ public class Order {
     @JoinColumn(name="user_id")
     private User buyer;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "shop_id", nullable = false)
+    private Shop shop;
+
+
+
     // snapshot of total at purchase
     private double totalPrice;
 
@@ -40,6 +46,7 @@ public class Order {
     // ─── Getters / setters below ──────────────────────────────────────────
 
     public Long getId() { return id; }
+
 
     public User getBuyer() { return buyer; }
     public void setBuyer(User buyer) { this.buyer = buyer; }
@@ -75,5 +82,15 @@ public class Order {
     public void setStatusLogs(List<OrderStatusLog> statusLogs) {
         this.statusLogs = statusLogs;
         statusLogs.forEach(log -> log.setOrder(this));
+    }
+
+
+
+    public Shop getShop() {
+        return shop;
+    }
+
+    public void setShop(Shop shop) {
+        this.shop = shop;
     }
 }
