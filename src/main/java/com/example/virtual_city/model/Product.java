@@ -14,6 +14,7 @@ import java.util.List;
 @AllArgsConstructor
 public class Product {
 
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -21,6 +22,11 @@ public class Product {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "seller_id", nullable = false)
     private User seller;  // ✅ Product belongs to a seller
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shop_id", nullable = false)
+    private Shop shop;
+
 
     private String productName;
     private String description;
@@ -242,4 +248,13 @@ public class Product {
     public void setShippingCost(double shippingCost) {
         this.shippingCost = shippingCost;
     }
+
+    public Shop getShop() {
+        return shop;
+    }
+
+    public void setShop(Shop shop) {
+        this.shop = shop;
+    }
+
 }

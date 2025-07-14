@@ -12,6 +12,11 @@ public interface ShopRepository extends JpaRepository<Shop, Long> {
     // 🔹 All shops by a seller (used in registration + seller check)
     List<Shop> findBySeller(User seller);
 
+    // Get a shop by ID (optional)
+    Optional<Shop> findById(Long id);
+
+    // Get a specific shop only if seller owns it
+
     // 🔹 Get a specific shop only if seller owns it
     Optional<Shop> findByIdAndSeller(Long id, User seller);
 

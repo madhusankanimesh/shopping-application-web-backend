@@ -7,14 +7,28 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Optional;
 
+/**
+ * Wraps our User entity for Spring Security.
+ */
 public class UserDetailsImpl implements UserDetails {
-
     private final User user;
 
     public UserDetailsImpl(User user) {
         this.user = user;
+    }
+
+    /**
+     * Authorities are built from the User's role.
+     * Prefix "ROLE_" to match Spring Security conventions.
+     */
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        String roleName = user.getRole().getName();
+        if (!roleName.startsWith("ROLE_")) {
+            roleName = "ROLE_" + roleName;
+        }
+        return Collections.singletonList(new SimpleGrantedAuthority(roleName));
     }
 
     @Override
@@ -27,39 +41,32 @@ public class UserDetailsImpl implements UserDetails {
         return user.getEmail();
     }
 
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        String roleName = user.getRole().getName();
-        if (!roleName.startsWith("ROLE_")) {
-            roleName = "ROLE_" + roleName;
-        }
-        return Collections.singletonList(new SimpleGrantedAuthority(roleName));
-    }
-
+    // These can be customized if you track account status; defaulting to true.
     @Override
     public boolean isAccountNonExpired() {
-        return true; // You can implement expiration logic if needed
+        return true;
     }
 
     @Override
     public boolean isAccountNonLocked() {
-        return true; // You can implement lock logic if needed
+        return true;
     }
 
     @Override
     public boolean isCredentialsNonExpired() {
-        return true; // You can implement credential expiration if needed
+        return true;
     }
 
+    // Use the User.enabled field to drive this
     @Override
     public boolean isEnabled() {
-        String role = user.getRole().getName();
-        // Only check AdminStatus for admin/super_admin
-        if (role.equalsIgnoreCase("ROLE_ADMIN") || role.equalsIgnoreCase("ROLE_SUPER_ADMIN")) {
-            return user.getStatus() != null &&
-                    user.getStatus().name().equalsIgnoreCase("ACTIVE");
-        }
-        // Buyer/Seller and other roles assumed enabled
-        return true;
+        return user.isEnabled();
+    }
+
+    /**
+     * Expose the underlying User entity if needed elsewhere.
+     */
+    public User getUser() {
+        return user;
     }
 }
