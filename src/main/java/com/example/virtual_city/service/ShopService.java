@@ -11,6 +11,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @Service
 public class ShopService {
 
@@ -115,6 +117,13 @@ public class ShopService {
         return shopRepository.findBySellerAndApprovedTrue(seller)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No approved shop found for this seller"));
     }
+    /**
+     * List all approved shops for public view.
+     */
+    public List<Shop> getAllApprovedShops() {
+        return shopRepository.findByApprovedTrue();
+    }
+
 
     /**
      * ✅ Email sending utility.
@@ -130,5 +139,11 @@ public class ShopService {
         } catch (Exception e) {
             System.err.println("Email failed: " + e.getMessage());
         }
+    }
+
+    public Shop getApprovedShop(Long id) {
+        return shopRepository.findByIdAndApprovedTrue(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Shop not found or not approved"));
     }
 }

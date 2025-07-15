@@ -163,4 +163,20 @@ public class ProductService {
         dto.setCategories(p.getCategories());
         return dto;
     }
+
+    /**
+     * Get raw product entity
+     */
+    public Product getEntity(Long id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found with id: " + id));
+    }
+    /**
+     * Fetch products for a public, approved shop
+     */
+    public List<Product> getProductsForShop(Long shopId) {
+        Shop shop = shopService.getApprovedShop(shopId);
+        return productRepository.findByShop(shop);
+    }
 }

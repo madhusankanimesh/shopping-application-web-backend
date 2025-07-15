@@ -22,4 +22,7 @@ public interface ShopRepository extends JpaRepository<Shop, Long> {
 
     // 🔹 Only approved shop for logged-in seller
     Optional<Shop> findBySellerAndApprovedTrue(User seller);
+    // Public listing of approved shops
+    List<Shop> findByApprovedTrue();
+    Optional<Shop> findByIdAndApprovedTrue(Long id);
 }
