@@ -36,6 +36,8 @@ public class ShopDTO {
     private double rating;
     private int reviews;
     private Map<Integer, Integer> ratingBreakdown;
+    private double balance;
+
 
     // ⚠️ Note: @Data from Lombok auto-generates all getters/setters, equals/hashCode/toString
 }

@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -130,6 +132,91 @@ public class OrderService {
 
         return resp;
     }
+    public List<Order> getOrdersByShopId(Long shopId) {
+        Shop shop = shopRepo.findById(shopId)
+                .orElseThrow(() -> new RuntimeException("Shop not found with id: " + shopId));
+
+        return orderRepo.findByShop(shop);
+    }
+    @Transactional
+    public void updateOrderStatus(Long orderId, String newStatusStr, String sellerEmail) {
+        Order order = orderRepo.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        // Verify seller owns the shop
+        User seller = userRepo.findByEmail(sellerEmail)
+                .orElseThrow(() -> new RuntimeException("Seller not found"));
+
+        if (!order.getShop().getSeller().getId().equals(seller.getId())) {
+            throw new RuntimeException("Unauthorized: You do not own this shop.");
+        }
+
+        // Parse and update status
+        OrderStatus newStatus = OrderStatus.valueOf(newStatusStr.toUpperCase());
+        order.setStatus(newStatus);
+        order.setUpdatedAt(LocalDateTime.now());
+
+        // Add log
+        OrderStatusLog log = new OrderStatusLog();
+        log.setOrder(order);
+        log.setStatus(newStatus);
+        log.setChangedAt(LocalDateTime.now());
+        order.getStatusLogs().add(log);
+        // ✅ Auto-update shop balance if status is SHIPPED
+        if (newStatus == OrderStatus.SHIPPED) {
+            Shop shop = order.getShop();
+            double currentBalance = shop.getBalance();
+            double newBalance = currentBalance + order.getTotalPrice();
+            shop.setBalance(newBalance);
+            shopRepo.save(shop); // ✅ persist the updated balance
+        }
+
+
+        orderRepo.save(order);
+
+        // Send email to buyer
+        User buyer = order.getBuyer();
+        String subject = "Order #" + orderId + " Status Updated – " + newStatus.name();
+        String body = String.format(
+                """
+                <html><body>
+                <h3>Hello %s,</h3>
+                <p>Your order <strong>#%d</strong> has been updated to <strong>%s</strong>.</p>
+                <p>Thank you for shopping with us!</p>
+                </body></html>
+                """,
+                buyer.getName(),
+                order.getId(),
+                newStatus.name()
+        );
+
+
+        emailService.sendEmail(buyer.getEmail(), subject, body);
+    }
+    public List<CustomerDTO> getDetailedCustomersForShop(Long shopId) {
+        List<Order> orders = orderRepo.findByShopId(shopId);
+
+        // Group orders by buyer
+        Map<User, List<Order>> grouped = orders.stream()
+                .collect(Collectors.groupingBy(Order::getBuyer));
+
+        return grouped.entrySet().stream().map(entry -> {
+            User buyer = entry.getKey();
+            List<Order> buyerOrders = entry.getValue();
+
+            CustomerDTO dto = new CustomerDTO();
+            dto.setName(buyer.getName());
+            dto.setEmail(buyer.getEmail());
+            dto.setProfilePicture(buyer.getProfilePictureUrl());
+            dto.setLastLogin(buyer.getLastLogin());
+            dto.setOrderCount(buyerOrders.size());
+
+            return dto;
+        }).toList();
+    }
+
+
+
 
     // TODO: add methods to fetch orders and update status, each logging to OrderStatusLog
 }

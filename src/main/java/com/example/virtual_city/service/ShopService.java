@@ -79,6 +79,7 @@ public class ShopService {
         shop.setOnlinePayment(shopDTO.isOnlinePayment());
         shop.setMobilePayment(shopDTO.isMobilePayment());
         shop.setApproved(false); // default pending approval
+        shop.setBalance(0.0);
 
         try {
             Shop saved = shopRepository.save(shop);
@@ -89,6 +90,7 @@ public class ShopService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "An error occurred while saving the shop.");
         }
     }
+
 
     /**
      * ✅ Admin approves or rejects a shop.

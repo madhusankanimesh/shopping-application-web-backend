@@ -1,11 +1,12 @@
 package com.example.virtual_city.controller;
 
-import com.example.virtual_city.dto.ProductDTO;
-import com.example.virtual_city.dto.ShopDTO;
+import com.example.virtual_city.dto.*;
+import com.example.virtual_city.model.Order;
 import com.example.virtual_city.model.Product;
 import com.example.virtual_city.model.Shop;
 import com.example.virtual_city.model.User;
 import com.example.virtual_city.repository.UserRepository;
+import com.example.virtual_city.service.OrderService;
 import com.example.virtual_city.service.ProductService;
 import com.example.virtual_city.service.ShopService;
 import org.springframework.http.HttpStatus;
@@ -17,26 +18,30 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/seller/shop")
+
 public class SellerController {
 
     private final ShopService shopService;
     private final ProductService productService;
     private final UserRepository userRepository;
+    private final OrderService orderService;
 
     public SellerController(
             ShopService shopService,
             ProductService productService,
-            UserRepository userRepository
+            UserRepository userRepository,
+            OrderService orderService  // ✅ Add this
     ) {
         this.shopService = shopService;
         this.productService = productService;
         this.userRepository = userRepository;
+        this.orderService = orderService;  // ✅ Save it
     }
-
     // ✅ Register a new shop
     @PostMapping("/register")
     public Shop registerShop(@AuthenticationPrincipal(errorOnInvalidType = true) UserDetails userDetails,
@@ -99,6 +104,78 @@ public class SellerController {
         ShopDTO dto = convertToDTO(shop);
         return ResponseEntity.ok(dto);
     }
+    @GetMapping("/orders")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<List<ShopOrderDTO>> getOrdersForCurrentSeller(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User seller = userRepository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new RuntimeException("Seller not found"));
+
+        Shop shop = shopService.verifySellerOwnsShop(seller);;
+        List<Order> orders = orderService.getOrdersByShopId(shop.getId());
+
+        List<ShopOrderDTO> dtos = orders.stream().map(order -> {
+            ShopOrderDTO dto = new ShopOrderDTO();
+            dto.setId(order.getId());
+            dto.setTotalPrice(order.getTotalPrice());
+            dto.setStatus(order.getStatus());
+            dto.setCreatedAt(order.getCreatedAt());
+            dto.setUpdatedAt(order.getUpdatedAt());
+
+            // ✅ Extra mappings
+            dto.setBuyerName(order.getBuyer().getName());
+            dto.setBuyerEmail(order.getBuyer().getEmail());
+
+            dto.setPaymentMethod(order.getPayment().getMethod().name());
+            dto.setDeliveryDistrict(order.getDelivery().getDistrict());
+
+            dto.setItems(order.getItems().stream().map(item ->
+                    new ShopOrderDTO.ItemSummaryDTO(item.getProductName(), item.getQuantity())
+            ).toList());
+
+            return dto;
+        }).toList();
+
+        return ResponseEntity.ok(dtos);
+    }
+    @PutMapping("/orders/{orderId}/status")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<String> updateOrderStatus(
+            @PathVariable Long orderId,
+            @RequestBody UpdateStatusRequest request,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized");
+        }
+
+        String sellerEmail = userDetails.getUsername();
+        try {
+            orderService.updateOrderStatus(orderId, request.getStatus(), sellerEmail);
+            return ResponseEntity.ok("Order status updated and buyer notified.");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body("Invalid status: " + request.getStatus());
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        }
+    }
+    @GetMapping("/customers")
+    @PreAuthorize("hasAuthority('ROLE_SELLER')")
+    public ResponseEntity<List<CustomerDTO>> getCustomersForMyShop(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User seller = userRepository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new RuntimeException("Seller not found"));
+
+        Shop shop = shopService.verifySellerOwnsShop(seller);
+        List<CustomerDTO> customers = orderService.getDetailedCustomersForShop(shop.getId());
+
+        return ResponseEntity.ok(customers);
+    }
+
+
+
 
     // ✅ Utility to convert Shop to DTO
     private ShopDTO convertToDTO(Shop shop) {
@@ -120,6 +197,7 @@ public class SellerController {
         dto.setCashOnDelivery(shop.isCashOnDelivery());
         dto.setOnlinePayment(shop.isOnlinePayment());
         dto.setMobilePayment(shop.isMobilePayment());
+        dto.setBalance(shop.getBalance());
 
         // 🔧 Temporary rating breakdown
         dto.setRating(4.5);
